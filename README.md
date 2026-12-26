@@ -1,5 +1,9 @@
 # Julia Sets
 
+> **This project moved to [mathscape](https://github.com/msharara1998/mathscape).**
+> It makes the same pictures with `mathscape julia`, and it has more shapes and colors.
+> This repo stays online, but new work happens there.
+
 Turn a one-line math formula into a desktop wallpaper.
 
 ![White and blue spiral fractal on a dark blue background](images/twin-galaxies.webp)
