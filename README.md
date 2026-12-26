@@ -2,7 +2,7 @@
 
 Turn a one-line math formula into a desktop wallpaper.
 
-![White and blue spiral fractal on a dark blue background](images/twin-galaxies.png)
+![White and blue spiral fractal on a dark blue background](images/twin-galaxies.webp)
 
 ## What is a Julia set?
 
@@ -34,7 +34,7 @@ Open a new terminal afterwards. If something goes wrong, see the [uv installatio
 1. Download the project:
 
    ```bash
-   git clone https://github.com/msharara1998/julia-sets.git
+   git clone --depth 1 https://github.com/msharara1998/julia-sets.git
    ```
 
 2. Go into its folder:
@@ -99,54 +99,54 @@ The file sets `JULIA_THEME` and `JULIA_C`. Options typed in the command still wi
 
 ## Gallery
 
-Every image was made with the command below it.
+Every image was made with the command below it. The images here are small previews. The command creates the full 1920x1080 picture.
 
 ### Twin galaxies
 
-![Two large white spirals on dark blue](images/twin-galaxies.png)
+![Two large white spirals on dark blue](images/twin-galaxies.webp)
 
 ```bash
-uv run julia-sets --theme frost --c=-0.7269+0.2j --output images/twin-galaxies.png
+uv run julia-sets --theme frost --c=-0.7269+0.2j --output twin-galaxies.png
 ```
 
 ### Seahorses
 
-![Cyan curls with gold centers on navy](images/seahorses.png)
+![Cyan curls with gold centers on navy](images/seahorses.webp)
 
 ```bash
-uv run julia-sets --theme lorenz --c=0.285+0.01j --zoom 2 --output images/seahorses.png
+uv run julia-sets --theme lorenz --c=0.285+0.01j --zoom 2 --output seahorses.png
 ```
 
 ### Pinwheels
 
-![Cream and red pinwheels on near-black](images/pinwheels.png)
+![Cream and red pinwheels on near-black](images/pinwheels.webp)
 
 ```bash
-uv run julia-sets --theme ember --c=-0.4+0.59j --zoom 0.9 --output images/pinwheels.png
+uv run julia-sets --theme ember --c=-0.4+0.59j --zoom 0.9 --output pinwheels.png
 ```
 
 ### Snow bloom
 
-![Clusters of pale blue snowflake shapes around a bright center](images/snow-bloom.png)
+![Clusters of pale blue snowflake shapes around a bright center](images/snow-bloom.webp)
 
 ```bash
-uv run julia-sets --theme frost --c=-0.4+0.6j --center=-0.45+0.2j --zoom 2.5 --output images/snow-bloom.png
+uv run julia-sets --theme frost --c=-0.4+0.6j --center=-0.45+0.2j --zoom 2.5 --output snow-bloom.png
 ```
 
 ### Lanterns
 
-![Glowing orange rings joined by chains of small lights](images/lanterns.png)
+![Glowing orange rings joined by chains of small lights](images/lanterns.webp)
 
 ```bash
-uv run julia-sets --theme ember --c=-0.194+0.6557j --output images/lanterns.png
+uv run julia-sets --theme ember --c=-0.194+0.6557j --output lanterns.png
 ```
 
 ### Green spirals
 
-![Yellow and green spirals on purple](images/green-spirals.png)
+![Yellow and green spirals on purple](images/green-spirals.webp)
 
 ```bash
-uv run julia-sets --theme image --c=0.36+0.36j --zoom 0.8 --output images/green-spirals.png
+uv run julia-sets --theme image --c=0.36+0.36j --zoom 0.8 --output green-spirals.png
 ```
 
 ## Set it as your wallpaper

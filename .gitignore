@@ -12,5 +12,5 @@ wheels/
 # Local settings
 .env
 
-# Default output of the julia-sets command
-/julia_*.png
+# Wallpapers created in the project folder
+/*.png
