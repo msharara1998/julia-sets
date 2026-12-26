@@ -8,3 +8,9 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Local settings
+.env
+
+# Default output of the julia-sets command
+/julia_*.png

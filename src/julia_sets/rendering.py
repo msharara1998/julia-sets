@@ -1,190 +1,129 @@
-import os
-import sys
+"""Compute Julia sets and turn them into images."""
 
-import matplotlib
+import os
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+
 import numpy as np
-from matplotlib.colors import Colormap, LinearSegmentedColormap
+from numpy.typing import NDArray
 from PIL import Image
 
-# ============================================================
-# Configuration
-# ============================================================
+from julia_sets.themes import Theme
 
-WIDTH: int = 1920
-HEIGHT: int = 1080
+# Half of the visible width on the real axis at zoom 1. It fits a whole set.
+BASE_HALF_WIDTH = 1.6
 
-# Render at 2x resolution, then downsample for cleaner antialiasing
-SCALE: int = 2
-RENDER_W: int = WIDTH * SCALE
-RENDER_H: int = HEIGHT * SCALE
+# Far larger than the 2.0 needed to detect escape: the extra iterations make
+# the smooth coloring free of visible bands.
+BAILOUT = 256.0
 
-# Colors from the Lorenz script
-BG: str = "#0b1020"
-GRID: str = "#192238"  # the axis/tick color used in the Lorenz script
-CYAN: str = "#00c7d8"
-GOLD: str = "#e5ad00"
-
-# Julia set parameter z -> z^2 + c (override with JULIA_C, e.g. "-0.4+0.6j")
-DEFAULT_C: complex = complex(-0.79, 0.15)
-
-# View: half-width of the visible region on the real axis
-VIEW_HALF_WIDTH: float = 1.6
-CENTER: complex = complex(0.0, 0.0)
-
-BAILOUT: float = 256.0  # large bailout gives smooth, band-free values
-
-VERSION: str = "1.0"
-
-# Per-theme settings
-#   cmap_name / palette : how values map to color
-#   max_iter            : iteration cap
-#   smooth              : True = continuous coloring, False = discrete bands
-#                         (the reference image shows discrete bands)
-#   gamma               : <1 brightens the glow near the set, 1 = linear
-THEMES: dict[str, dict] = {
-    "image": {
-        "max_iter": 100,
-        "smooth": False,
-        "gamma": 1.0,
-    },
-    "lorenz": {
-        "max_iter": 200,
-        "smooth": True,
-        "gamma": 0.55,
-    },
-}
-
-# ============================================================
-# Theme selection (environment variable)
-# ============================================================
-
-THEME: str = os.environ.get("JULIA_THEME", "image").strip().lower()
-
-if THEME not in THEMES:
-    sys.exit(f"Unknown JULIA_THEME '{THEME}'. Choose from: {', '.join(THEMES)}")
-
-C: complex = complex(os.environ.get("JULIA_C", str(DEFAULT_C)).replace(" ", ""))
-SETTINGS: dict = THEMES[THEME]
+# Small enough for the working arrays to stay in the CPU cache.
+CHUNK_PIXELS = 32_768
 
 
-def build_colormap(theme: str) -> Colormap:
-    """Builds the colormap for the chosen theme.
+@dataclass(frozen=True, slots=True)
+class View:
+    """The part of the complex plane that the image shows.
+
+    Attributes:
+        center: Point in the middle of the image.
+        zoom: Magnification. 1 shows the whole set, 2 shows half the width.
+    """
+
+    center: complex = 0j
+    zoom: float = 1.0
+
+    def axes(self, width: int, height: int) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+        """Compute the coordinates of the pixel columns and rows.
+
+        Args:
+            width: Number of columns.
+            height: Number of rows.
+
+        Returns:
+            The real part of each column, and the imaginary part of each row
+            from top to bottom.
+        """
+        half_width = BASE_HALF_WIDTH / self.zoom
+        half_height = half_width * height / width
+        real = np.linspace(self.center.real - half_width, self.center.real + half_width, width)
+        imag = np.linspace(self.center.imag + half_height, self.center.imag - half_height, height)
+        return real, imag
+
+
+def escape_values(
+    points: NDArray[np.complex128], c: complex, max_iter: int, *, smooth: bool
+) -> NDArray[np.float64]:
+    """Measure how quickly each point escapes under z -> z^2 + c.
 
     Args:
-        theme (str): Either "image" (viridis, as in the reference image)
-            or "lorenz" (dark navy -> cyan -> gold, as in the Lorenz script).
+        points: Starting values of z, in any shape.
+        c: The Julia constant.
+        max_iter: Number of iterations after which a point counts as inside.
+        smooth: Return fractional escape times if true, whole counts if false.
 
     Returns:
-        Colormap: A matplotlib colormap mapping [0, 1] to colors.
+        Escape times scaled to [0, 1], in the shape of ``points``. Points that
+        never escape are 1.
     """
-    if theme == "image":
-        return matplotlib.colormaps["viridis"]
+    values = np.full(points.size, float(max_iter))
+    # Only points that have not escaped yet are iterated.
+    active = np.arange(points.size)
+    z = points.ravel()
 
-    return LinearSegmentedColormap.from_list(
-        "lorenz_theme",
-        [
-            (0.00, BG),
-            (0.30, GRID),
-            (0.70, CYAN),
-            (1.00, GOLD),
-        ],
-        N=1024,
-    )
+    for iteration in range(1, max_iter + 1):
+        z = z * z + c
+        magnitude = np.abs(z)
+        escaped = magnitude > BAILOUT
+        if not escaped.any():
+            continue
 
-
-# ============================================================
-# Julia set computation
-# ============================================================
-
-
-def julia_values(
-    width: int,
-    height: int,
-    c: complex,
-    max_iter: int,
-    smooth: bool,
-) -> np.ndarray:
-    """Computes normalized escape-time values for a Julia set.
-
-    Only points that have not yet escaped are iterated, which keeps
-    the 4K supersampled render fast.
-
-    Args:
-        width (int): Image width in pixels.
-        height (int): Image height in pixels.
-        c (complex): The Julia constant.
-        max_iter (int): Maximum number of iterations.
-        smooth (bool): Use continuous (smooth) escape values if True,
-            integer iteration counts if False.
-
-    Returns:
-        np.ndarray: Array of shape (height, width), float in [0, 1].
-            Points that never escape (inside the set) are 1.0.
-    """
-    half_h: float = VIEW_HALF_WIDTH * height / width
-
-    re: np.ndarray = np.linspace(
-        CENTER.real - VIEW_HALF_WIDTH, CENTER.real + VIEW_HALF_WIDTH, width
-    )
-    im: np.ndarray = np.linspace(CENTER.imag + half_h, CENTER.imag - half_h, height)
-
-    z: np.ndarray = (re[None, :] + 1j * im[:, None]).ravel()
-    values: np.ndarray = np.full(z.shape, float(max_iter), dtype=np.float64)
-
-    active: np.ndarray = np.arange(z.size)
-    z_active: np.ndarray = z.copy()
-
-    log_bailout_term: float = np.log(2.0)
-
-    for n in range(max_iter):
-        z_active = z_active * z_active + c
-        mag: np.ndarray = np.abs(z_active)
-        escaped: np.ndarray = mag > BAILOUT
-
-        if escaped.any():
-            idx: np.ndarray = active[escaped]
-            if smooth:
-                values[idx] = n + 1 - np.log(np.log(mag[escaped])) / log_bailout_term
-            else:
-                values[idx] = n + 1
-
-            keep: np.ndarray = ~escaped
-            active = active[keep]
-            z_active = z_active[keep]
-
+        if smooth:
+            values[active[escaped]] = iteration - np.log2(np.log(magnitude[escaped]))
+        else:
+            values[active[escaped]] = iteration
+        active = active[~escaped]
+        z = z[~escaped]
         if active.size == 0:
             break
 
-    values = np.clip(values / max_iter, 0.0, 1.0)
-    return values.reshape(height, width)
+    return np.clip(values / max_iter, 0.0, 1.0).reshape(points.shape)
 
 
-# ============================================================
-# Render
-# ============================================================
+def render(
+    c: complex, theme: Theme, width: int, height: int, *, scale: int = 2, view: View | None = None
+) -> Image.Image:
+    """Render a Julia set.
 
-values: np.ndarray = julia_values(
-    RENDER_W, RENDER_H, C, SETTINGS["max_iter"], SETTINGS["smooth"]
-)
+    Args:
+        c: The Julia constant.
+        theme: Colors and iteration settings.
+        width: Image width in pixels.
+        height: Image height in pixels.
+        scale: Supersampling factor. The set is drawn this many times larger in
+            each direction and then shrunk, which smooths jagged edges.
+        view: Part of the plane to show. Defaults to the whole set.
 
-values = values ** SETTINGS["gamma"]
+    Returns:
+        An RGB image of the requested size.
+    """
+    render_width, render_height = width * scale, height * scale
+    real, imag = (view or View()).axes(render_width, render_height)
+    colormap = theme.colormap()
+    # Matplotlib fills the color table on first use, which is not thread-safe.
+    colormap(0.0)
+    pixels = np.empty((render_height, render_width, 3), dtype=np.uint8)
+    rows_per_chunk = max(1, CHUNK_PIXELS // render_width)
 
-cmap: Colormap = build_colormap(THEME)
-rgb: np.ndarray = (cmap(values)[..., :3] * 255).astype(np.uint8)
+    def draw_rows(start: int) -> None:
+        rows = slice(start, start + rows_per_chunk)
+        points = real + 1j * imag[rows, np.newaxis]
+        values = escape_values(points, c, theme.max_iter, smooth=theme.smooth)
+        pixels[rows] = colormap(values**theme.gamma)[..., :3] * 255
 
-img: Image.Image = Image.fromarray(rgb, mode="RGB")
+    # NumPy releases the GIL inside array operations, so threads run in parallel.
+    with ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
+        # Consuming the results re-raises any error from a worker.
+        list(pool.map(draw_rows, range(0, render_height, rows_per_chunk)))
 
-# ============================================================
-# Downsample to exact 1920x1080
-# ============================================================
-
-img = img.resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
-
-output_file: str = f"julia_fullhd_wallpaper_{THEME}_{VERSION}.png"
-
-img.save(output_file, format="PNG", optimize=True)
-
-print(f"Saved: {output_file}")
-print(f"Resolution: {WIDTH}x{HEIGHT}")
-print(f"Theme: {THEME}")
-print(f"c = {C}")
+    return Image.fromarray(pixels).resize((width, height), Image.Resampling.LANCZOS)

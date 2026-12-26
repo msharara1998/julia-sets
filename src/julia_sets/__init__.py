@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from julia-sets!")
+"""Render Julia-set fractals as desktop wallpapers."""

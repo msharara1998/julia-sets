@@ -1,23 +1,49 @@
 [project]
 name = "julia-sets"
 version = "0.1.0"
-description = "Add your description here"
+description = "Turn Julia-set fractals into desktop wallpapers from the command line"
 readme = "README.md"
 requires-python = ">=3.12"
+keywords = ["fractal", "generative-art", "julia-set", "wallpaper"]
 dependencies = [
     "matplotlib>=3.11.2",
     "numpy>=2.5.3",
     "pillow>=12.3.0",
 ]
 
+[project.urls]
+Repository = "https://github.com/msharara1998/julia-sets"
+
 [project.scripts]
-julia-sets = "julia_sets:main"
+julia-sets = "julia_sets.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.22,<0.13.0"]
+requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
     "ruff>=0.16.10",
+    "ty>=1.5.0",
 ]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", # pycodestyle and pyflakes
+    "I",           # isort
+    "D",           # pydocstyle
+    "ANN",         # annotations
+    "UP",          # pyupgrade
+    "B",           # bugbear
+    "SIM",         # simplify
+    "C4",          # comprehensions
+    "N",           # naming
+    "PTH",         # pathlib
+    "RUF",
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
