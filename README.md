@@ -181,3 +181,7 @@ uv run ty check      # check the types
 ## See also
 
 [lorentz-butterfly](https://github.com/msharara1998/lorentz-butterfly) makes wallpapers from another famous piece of math, the Lorenz attractor.
+
+## License
+
+Free to use, change and share under the [MIT License](LICENSE).
