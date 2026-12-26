@@ -67,23 +67,33 @@ Open a new terminal afterwards. If something goes wrong, see the [uv installatio
 | --- | --- | --- |
 | `--theme` | Colors: `image` (purple to yellow), `lorenz` (navy, cyan, gold), `ember` (dark red to cream) or `frost` (dark blue to white) | `image` |
 | `--c` | The number that decides the shape | `-0.79+0.15j` |
-| `--width` | Image width in pixels | `1920` |
-| `--height` | Image height in pixels | `1080` |
+| `--resolution` | Ready-made size: `1k` (1920x1080), `2k` (2560x1440) or `4k` (3840x2160) | not set |
+| `--width` | Image width in pixels. Use it instead of `--resolution` | `1920` |
+| `--height` | Image height in pixels. Use it instead of `--resolution` | `1080` |
 | `--zoom` | How close to look. `2` is twice as close, `0.5` is further away | `1` |
 | `--center` | The point in the middle of the image | `0` |
 | `--scale` | Draws the image this many times larger, then shrinks it. Higher gives smoother edges but takes longer | `2` |
-| `--output` | Where to save the image. The name must end in `.png` | `julia_<theme>.png` |
+| `--output` | Where to save the image | `julia_<theme>.png` |
+| `--format` | Image type: `png`, `jpg`, `jpeg` or `webp`. If you leave it out, the ending of `--output` decides | `png` |
 
 Run `uv run julia-sets --help` to see this list in the terminal.
 
 > **Important:** Put an equals sign after `--c` and `--center`, as in `--c=-0.4+0.6j`.
 > With a space, a value that starts with a minus is mistaken for another option.
 
-For a 4K screen, set the size:
+For a 4K screen, saved as a smaller JPG file:
 
 ```bash
-uv run julia-sets --width 3840 --height 2160
+uv run julia-sets --resolution 4k --format jpg
 ```
+
+For any other size, such as a phone, set the width and height yourself:
+
+```bash
+uv run julia-sets --width 1080 --height 2400
+```
+
+PNG keeps every detail but makes the largest files. JPG and WebP files are smaller, and the difference is hard to see.
 
 ### Saving your favorite settings
 
@@ -155,7 +165,7 @@ uv run julia-sets --theme image --c=0.36+0.36j --zoom 0.8 --output green-spirals
 - **macOS:** right-click the image in Finder and choose **Quick Actions**, then **Set Desktop Picture**.
 - **Linux (GNOME):** open **Settings**, then **Appearance**, and add the picture.
 
-For a sharp result, set `--width` and `--height` to your screen's resolution.
+For a sharp result, match your screen with `--resolution`, or with `--width` and `--height`.
 
 ## Tips for choosing `c`
 
@@ -169,7 +179,7 @@ For a sharp result, set `--width` and `--height` to your screen's resolution.
 
 ## For developers
 
-The code is in `src/julia_sets`: `cli.py` reads the options, `rendering.py` does the math and drawing, and `themes.py` holds the colors.
+The code is in `src/julia_sets`: `cli.py` reads the options, `rendering.py` does the math and drawing, `output.py` saves the file, and `themes.py` holds the colors.
 To add a theme, add one entry to `THEMES` in `themes.py`.
 
 ```bash
