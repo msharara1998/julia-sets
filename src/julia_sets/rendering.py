@@ -1,7 +1,5 @@
 """Compute Julia sets and turn them into images."""
 
-import os
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import numpy as np
@@ -17,8 +15,9 @@ BASE_HALF_WIDTH = 1.6
 # the smooth coloring free of visible bands.
 BAILOUT = 256.0
 
-# Small enough for the working arrays to stay in the CPU cache.
-CHUNK_PIXELS = 32_768
+# The image is computed in strips of about this many pixels. Small strips fit in
+# the CPU cache, which is two to three times faster than computing the image in one go.
+CHUNK_PIXELS = 65_536
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,20 +109,13 @@ def render(
     render_width, render_height = width * scale, height * scale
     real, imag = (view or View()).axes(render_width, render_height)
     colormap = theme.colormap()
-    # Matplotlib fills the color table on first use, which is not thread-safe.
-    colormap(0.0)
     pixels = np.empty((render_height, render_width, 3), dtype=np.uint8)
-    rows_per_chunk = max(1, CHUNK_PIXELS // render_width)
 
-    def draw_rows(start: int) -> None:
+    rows_per_chunk = max(1, CHUNK_PIXELS // render_width)
+    for start in range(0, render_height, rows_per_chunk):
         rows = slice(start, start + rows_per_chunk)
         points = real + 1j * imag[rows, np.newaxis]
         values = escape_values(points, c, theme.max_iter, smooth=theme.smooth)
         pixels[rows] = colormap(values**theme.gamma)[..., :3] * 255
-
-    # NumPy releases the GIL inside array operations, so threads run in parallel.
-    with ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
-        # Consuming the results re-raises any error from a worker.
-        list(pool.map(draw_rows, range(0, render_height, rows_per_chunk)))
 
     return Image.fromarray(pixels).resize((width, height), Image.Resampling.LANCZOS)
